@@ -4,8 +4,15 @@
 #include<random>
 #include<cstdio>
 #include<ctime>
+#include<cstring>
 
 using namespace std;
+
+const int  MAX_STR_LEN = 128;
+int N = 1e9;
+int minLen = 1024;
+int maxLen = 1024*64;
+int seed = 1e5;
 
 struct Result{
     double durationMs=0;
@@ -19,7 +26,7 @@ struct ExampleObj{
         return this->value > Other.value;
     }
 
-    bool operator< (const ExampleObj& Other) const{
+    bool operator< (const ExampleObj& Other) const {
         return this->value < Other.value;
     }
 
@@ -29,10 +36,26 @@ struct ExampleObj{
     } 
 };
 
-int N = 1e9;
-int minLen = 1024;
-int maxLen = 1024*64;
-int seed = 1e5;
+struct CStringRow{
+    char data[MAX_STR_LEN]={};
+    bool operator> (const CStringRow& Other) const {
+        return strcmp(data,Other.data)>0 ? true : false; 
+    }
+
+    bool operator< (const CStringRow& Other) const {
+        return strcmp(data,Other.data)<0 ? true : false;
+    }
+
+    CStringRow& operator= (int x){        
+        strcpy(data,to_string(x).c_str());
+        return (*this);
+    }
+
+    CStringRow& operator= (const CStringRow& Other){
+        strcpy(data,Other.data);
+        return (*this);
+    }
+};
 
 template <typename T>
 void quickSortHelper(vector<T>& src,int left,int right,Result& res);
@@ -41,6 +64,11 @@ template <typename T>
 bool countedCompare(const vector<T>& src,int a,int b,long long& cmpCnt){
     cmpCnt++;
     return src[a] > src[b];
+}
+
+bool countedCompare(const vector<char*>& src,int a,int b,long long& cmpCnt){
+    cmpCnt++;
+    return strcmp(src[a],src[b])>0;
 }
 
 template <typename T>
@@ -56,8 +84,8 @@ Result bubbleSort(vector<T>& src){
     int len = src.size();
     for (int i=1;i<len;i++){
         for (int j=0;j<len-i;j++){
-            if (countedCompare(src,j,j+1,res.compareCnt)){
-                countedSwap(src,j,j+1,res.swapCnt);
+            if (countedCompare<T>(src,j,j+1,res.compareCnt)){
+                countedSwap<T>(src,j,j+1,res.swapCnt);
             }
         }
     }
@@ -74,11 +102,11 @@ Result selectSort(vector<T>& src){
     for (int i=0;i<len-1;i++){
         int minIndex = i;
         for (int j=i+1;j<len;j++){
-            if (countedCompare(src,minIndex,j,res.compareCnt)){
+            if (countedCompare<T>(src,minIndex,j,res.compareCnt)){
                 minIndex = j;
             }
         }
-        if (minIndex!=i) countedSwap(src,minIndex,i,res.swapCnt);
+        if (minIndex!=i) countedSwap<T>(src,minIndex,i,res.swapCnt);
     }
     clock_t end = clock();
     res.durationMs = (end-start)*1000.000/CLOCKS_PER_SEC;
@@ -90,7 +118,7 @@ Result quickSort(vector<T>& src){
     clock_t start = clock();
     Result res;
     int len = src.size();
-    quickSortHelper(src,0,len-1,res);
+    quickSortHelper<T>(src,0,len-1,res);
     clock_t end = clock();
     res.durationMs = (end-start)*1000.000/CLOCKS_PER_SEC;
     return res;
@@ -102,17 +130,17 @@ void quickSortHelper(vector<T>& src,int left,int right,Result& res){
     int pivot = right;
     int lp = left,rp = right - 1;
     while(lp<=rp){
-        while (lp<=rp && !countedCompare(src,lp,pivot,res.compareCnt)) lp++;
-        while (lp<=rp && countedCompare(src,rp,pivot,res.compareCnt)) rp--;
+        while (lp<=rp && !countedCompare<T>(src,lp,pivot,res.compareCnt)) lp++;
+        while (lp<=rp && countedCompare<T>(src,rp,pivot,res.compareCnt)) rp--;
         if (lp<rp){
-            countedSwap(src,lp,rp,res.swapCnt);
+            countedSwap<T>(src,lp,rp,res.swapCnt);
             lp++;
             rp--;
         }
     }
-    countedSwap(src,pivot,lp,res.swapCnt);
-    quickSortHelper(src,left,lp-1,res);
-    quickSortHelper(src,lp+1,right,res);
+    countedSwap<T>(src,pivot,lp,res.swapCnt);
+    quickSortHelper<T>(src,left,lp-1,res);
+    quickSortHelper<T>(src,lp+1,right,res);
 }
 
 template <typename T>
@@ -123,8 +151,10 @@ void generate(vector<T>& src,vector<T>& origin,int maxL,const string& s){
     src.resize(maxL);
     origin.resize(maxL);
 
-    for (T &p:src){
-        p = dis(gen);
+    if (s!="charpointer"){
+        for (T &p:src){
+            p = dis(gen);
+        }
     }
 
     if (s=="average"){       
@@ -142,6 +172,12 @@ void generate(vector<T>& src,vector<T>& origin,int maxL,const string& s){
             p = normalDis(gen);
         }
     } else if (s=="object"){
+    } else if (s=="cstring"){
+    } else if (s=="charpointer"){
+        // for (T &p:src){
+        //     char* temp = dis(gen).to_string().c_str();
+        //     p = temp;
+        // }
     }
     origin = src;
 }
@@ -156,17 +192,17 @@ void contrast(const string& s){
 
         temp=newZero;
         src = origin;
-        temp = bubbleSort(src);
+        temp = bubbleSort<T>(src);
         cout << s << ",BubbleSort," << len << "," << temp.swapCnt << "," << temp.compareCnt << "," << temp.durationMs << endl;
 
         temp=newZero;
         src = origin;
-        temp = selectSort(src);
+        temp = selectSort<T>(src);
         cout << s << ",SelectSort," << len << "," << temp.swapCnt << "," << temp.compareCnt << "," << temp.durationMs << endl;
 
         temp=newZero;
         src = origin;
-        temp = quickSort(src);
+        temp = quickSort<T>(src);
         cout << s << ",quickSort," << len << "," << temp.swapCnt << "," << temp.compareCnt << "," << temp.durationMs << endl;
     }
 }
@@ -175,10 +211,12 @@ int main(){
     ios_base::sync_with_stdio(false);
     cin.tie(NULL);
 
-    vector<string> v{"average","normal","positive","reverse","object"};
+    vector<string> v{"average","normal","positive","reverse","object","cstring"};
     cout << "Distribution,Algorithm,Size,SwapCount,CompareCount,DurationMs" << endl;
     for (const string& p:v){
         if (p=="object") contrast<ExampleObj>(p);
+        else if (p=="cstring") contrast<CStringRow>(p);
+        // else if (p=="charpointer") contrast<char*>(p);
         else contrast<int>(p);
     }
     return 0;
